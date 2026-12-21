@@ -1,0 +1,40 @@
+name: Stage BatteryX Beta release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        type: string
+      source_sha:
+        required: true
+        type: string
+      artifact_sha256:
+        required: true
+        type: string
+      owner_signature:
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: batteryx-beta-publish
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.repository == '0skar11/BatteryX-Releases' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify signed artifact and create draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETA_ARTIFACT_LINK: ${{ secrets.BETA_ARTIFACT_LINK }}
+          BETA_VERSION: ${{ inputs.version }}
+          BETA_SOURCE_SHA: ${{ inputs.source_sha }}
+          BETA_ARTIFACT_SHA: ${{ inputs.artifact_sha256 }}
+          BETA_SIGNATURE: ${{ inputs.owner_signature }}
+        run: ./.github/workflows/stage-beta-release.ps1 -Version $env:BETA_VERSION -SourceSha $env:BETA_SOURCE_SHA -ArtifactSha256 $env:BETA_ARTIFACT_SHA -Signature $env:BETA_SIGNATURE
