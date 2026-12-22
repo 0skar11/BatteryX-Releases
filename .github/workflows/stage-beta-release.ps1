@@ -76,5 +76,51 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not verify the existing releases.' }
 if (@(($releases | ConvertFrom-Json) | Where-Object tagName -CEQ $tag).Count) { throw 'This release already exists; no files were replaced.' }
 $assets = @($setup,$package,$manifestName,"$manifestName.sig",'THIRD-PARTY-NOTICES.txt') |
     ForEach-Object { Join-Path $work $_ }
-& gh release create $tag @assets --repo $repo --target main --draft --latest=false --title "BatteryX Beta $Version" --notes "Windows trial preview. Screen mirroring is deferred; phone battery and Bluetooth audio remain. Install the setup once, then use BatteryX to check for signed trial updates."
+$releaseNotes = "Windows trial preview. Screen mirroring is deferred; phone battery and Bluetooth audio remain. Install the setup once, then use BatteryX to check for signed trial updates."
+if ($Version -ceq '2.0.4') {
+    if ($SourceSha -cne '02204f4893557df78a2c7f4e12faba8339c7ab72') { throw 'Unexpected reviewed 2.0.4 source.' }
+    $source = Join-Path $work 'Third-party-source'
+    $null = New-Item -ItemType Directory -Path $source
+    function Get-VerifiedSource([string]$Uri,[string]$Target,[string]$Digest,[string]$Algorithm='SHA256') {
+        & curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --retry 1 --retry-max-time 120 --silent --show-error --output $Target $Uri
+        if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $Target -Algorithm $Algorithm).Hash -ine $Digest) { throw 'Third-party source verification failed.' }
+    }
+    Get-VerifiedSource 'https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz' (Join-Path $source 'ffmpeg-9.1.tar.xz') '1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433'
+    Get-VerifiedSource 'https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz' (Join-Path $source 'dav1d-1.5.5.tar.xz') 'ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e'
+    $adbArchive = Join-Path $work 'platform-tools-r37.0.4-win.zip'
+    Get-VerifiedSource 'https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip' $adbArchive '1f41bf0a29e264e62226a9800c7e5b7c0f2b39e8' 'SHA1'
+    $adbZip = [IO.Compression.ZipFile]::OpenRead($adbArchive)
+    try {
+        $notice = $adbZip.GetEntry('platform-tools/NOTICE.txt')
+        if (!$notice -or $notice.Length -le 0) { throw 'ADB notice missing.' }
+        $noticeFile = Join-Path $source 'ADB-NOTICE.txt'
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($notice,$noticeFile)
+        if ((Get-FileHash -LiteralPath $noticeFile -Algorithm SHA256).Hash -ine '50ba5419a9e1f9e1236dec2aabb18c0a179d225e29155567c9b0baf2fc94a302') { throw 'ADB notice mismatch.' }
+    } finally { $adbZip.Dispose() }
+    @'
+BatteryX Mirror 1.1.0 third-party corresponding sources and build information
+FFmpeg 9.1 and dav1d 1.5.5 source archives included, as pinned by the scrcpy 5.1 dependency scripts.
+Source and build scripts: https://github.com/Genymobile/scrcpy/tree/3d624f8bab1295f3e8afc104296024128f62189a/app/deps
+FFmpeg win64 native shared build: GCC 16.2.0-7 (MSYS2 UCRT64), Binutils 2.47-5, NASM 3.02-1, zlib 1.4-3.
+zlib source/package metadata: https://packages.msys2.org/package/mingw-w64-ucrt-x86_64-zlib
+CFLAGS=-static-libgcc -static
+CXXFLAGS=-static-libgcc -static
+LDFLAGS=-static-libgcc -static
+SOURCE_DATE_EPOCH=1765497600
+FFmpeg configure flags extracted from the reviewed DLLs:
+--prefix=/opt/batteryx-mirror/scrcpy/app/deps/work/install/win64-native-shared --pkg-config-flags=--static --extra-cflags='-O2 -fPIC' --disable-programs --disable-doc --disable-swscale --disable-avfilter --disable-network --disable-everything --disable-vulkan --disable-vdpau --enable-swresample --enable-libdav1d --enable-decoder=h264 --enable-decoder=hevc --enable-decoder=av1 --enable-decoder=vp8 --enable-decoder=vp9 --enable-decoder=libdav1d --enable-decoder=pcm_s16le --enable-decoder=opus --enable-decoder=aac --enable-decoder=flac --enable-decoder=png --enable-protocol=file --enable-demuxer=image2 --enable-parser=png --enable-zlib --enable-muxer=matroska --enable-muxer=mp4 --enable-muxer=opus --enable-muxer=flac --enable-muxer=wav --disable-avdevice --disable-vaapi --enable-d3d11va --enable-hwaccel=h264_d3d11va --enable-hwaccel=h264_d3d11va2 --enable-hwaccel=hevc_d3d11va --enable-hwaccel=hevc_d3d11va2 --enable-hwaccel=av1_d3d11va --enable-hwaccel=av1_d3d11va2 --enable-hwaccel=vp9_d3d11va --enable-hwaccel=vp9_d3d11va2 --disable-static --enable-shared
+ADB files originate from Android SDK Platform Tools 37.0.4, as shipped with scrcpy 5.1.
+Original notice included; AOSP source: https://android.googlesource.com/platform/packages/modules/adb/
+SDL source: https://github.com/libsdl-org/SDL/tree/release-3.4.22
+See the included THIRD-PARTY-NOTICES.txt for the applicable terms.
+'@ | Set-Content -LiteralPath (Join-Path $source 'FFmpeg-build-configuration.txt') -Encoding utf8
+    Copy-Item -LiteralPath (Join-Path $work 'THIRD-PARTY-NOTICES.txt') -Destination $source
+    $sum = Get-ChildItem -LiteralPath $source -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+    $sum | Set-Content -LiteralPath (Join-Path $source 'SHA256SUMS.txt') -Encoding utf8
+    $companion = Join-Path $work 'BatteryX-2.0.4-third-party-source.zip'
+    [IO.Compression.ZipFile]::CreateFromDirectory($source,$companion,[IO.Compression.CompressionLevel]::NoCompression,$false)
+    $assets += $companion
+    $releaseNotes = 'Windows Beta 2.0.4 Full: installed desktop and taskbar integration, Phone Mirror, phone battery and Bluetooth audio. Includes automatic signed trial updates and taskbar recovery. Still a Beta for testing, not a stable Store release. Install the setup once, then use Check for updates in BatteryX. Third-party source and notices are provided as a separate ZIP.'
+}
+& gh release create $tag @assets --repo $repo --target main --draft --latest=false --title "BatteryX Beta $Version" --notes $releaseNotes
 if($LASTEXITCODE){throw 'The draft was not confirmed; inspect it before retrying.'}
