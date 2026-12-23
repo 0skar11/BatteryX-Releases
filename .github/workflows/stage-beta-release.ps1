@@ -77,8 +77,9 @@ if (@(($releases | ConvertFrom-Json) | Where-Object tagName -CEQ $tag).Count) { 
 $assets = @($setup,$package,$manifestName,"$manifestName.sig",'THIRD-PARTY-NOTICES.txt') |
     ForEach-Object { Join-Path $work $_ }
 $releaseNotes = "Windows trial preview. Screen mirroring is deferred; phone battery and Bluetooth audio remain. Install the setup once, then use BatteryX to check for signed trial updates."
-if ($Version -ceq '2.0.4') {
-    if ($SourceSha -cne '02204f4893557df78a2c7f4e12faba8339c7ab72') { throw 'Unexpected reviewed 2.0.4 source.' }
+if ($Version -ceq '2.0.4' -or $Version -ceq '2.0.5') {
+    $expectedSource = if ($Version -ceq '2.0.4') {'02204f4893557df78a2c7f4e12faba8339c7ab72'} else {'e452ea9436cd4702aaef63a0a9e9ec40f3750b20'}
+    if ($SourceSha -cne $expectedSource) { throw 'Unexpected reviewed BatteryX Beta source.' }
     $source = Join-Path $work 'Third-party-source'
     $null = New-Item -ItemType Directory -Path $source
     function Get-VerifiedSource([string]$Uri,[string]$Target,[string]$Digest,[string]$Algorithm='SHA256') {
@@ -117,10 +118,11 @@ See the included THIRD-PARTY-NOTICES.txt for the applicable terms.
     Copy-Item -LiteralPath (Join-Path $work 'THIRD-PARTY-NOTICES.txt') -Destination $source
     $sum = Get-ChildItem -LiteralPath $source -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
     $sum | Set-Content -LiteralPath (Join-Path $source 'SHA256SUMS.txt') -Encoding utf8
-    $companion = Join-Path $work 'BatteryX-2.0.4-third-party-source.zip'
+    $companion = Join-Path $work "BatteryX-$Version-third-party-source.zip"
     [IO.Compression.ZipFile]::CreateFromDirectory($source,$companion,[IO.Compression.CompressionLevel]::NoCompression,$false)
     $assets += $companion
     $releaseNotes = 'Windows Beta 2.0.4 Full: installed desktop and taskbar integration, Phone Mirror, phone battery and Bluetooth audio. Includes automatic signed trial updates and taskbar recovery. Still a Beta for testing, not a stable Store release. Install the setup once, then use Check for updates in BatteryX. Third-party source and notices are provided as a separate ZIP.'
+    if ($Version -ceq '2.0.5') { $releaseNotes = 'Windows BatteryX Beta 2.0.5 Full: Dynamic Island, polished Liquid Glass and Start controls, Phone Link and audio improvements, a session-specific taskbar recovery helper, and graceful fallback for unavailable GPU capture APIs. Includes signed trial updates. Still a Beta for testing, not a stable Store release. Third-party source and notices are provided as a separate ZIP.' }
 }
 & gh release create $tag @assets --repo $repo --target main --draft --latest=false --title "BatteryX Beta $Version" --notes $releaseNotes
 if($LASTEXITCODE){throw 'The draft was not confirmed; inspect it before retrying.'}
