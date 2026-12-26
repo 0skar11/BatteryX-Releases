@@ -77,8 +77,8 @@ if (@(($releases | ConvertFrom-Json) | Where-Object tagName -CEQ $tag).Count) { 
 $assets = @($setup,$package,$manifestName,"$manifestName.sig",'THIRD-PARTY-NOTICES.txt') |
     ForEach-Object { Join-Path $work $_ }
 $releaseNotes = "Windows trial preview. Screen mirroring is deferred; phone battery and Bluetooth audio remain. Install the setup once, then use BatteryX to check for signed trial updates."
-if ($Version -ceq '2.0.4' -or $Version -ceq '2.0.5' -or $Version -ceq '2.0.6') {
-    $expectedSource = if ($Version -ceq '2.0.4') {'02204f4893557df78a2c7f4e12faba8339c7ab72'} elseif ($Version -ceq '2.0.5') {'e452ea9436cd4702aaef63a0a9e9ec40f3750b20'} else {'c1a5071c81f426e10401f2dc4fcc44260f574eb0'}
+if ($Version -ceq '2.0.4' -or $Version -ceq '2.0.5' -or $Version -ceq '2.0.6' -or $Version -ceq '2.0.7') {
+    $expectedSource = if ($Version -ceq '2.0.4') {'02204f4893557df78a2c7f4e12faba8339c7ab72'} elseif ($Version -ceq '2.0.5') {'e452ea9436cd4702aaef63a0a9e9ec40f3750b20'} elseif ($Version -ceq '2.0.6') {'c1a5071c81f426e10401f2dc4fcc44260f574eb0'} else {'72d9bde84e660208426f4897e1133da6b15849c1'}
     if ($SourceSha -cne $expectedSource) { throw 'Unexpected reviewed BatteryX Beta source.' }
     $source = Join-Path $work 'Third-party-source'
     $null = New-Item -ItemType Directory -Path $source
@@ -124,6 +124,7 @@ See the included THIRD-PARTY-NOTICES.txt for the applicable terms.
     $releaseNotes = 'Windows Beta 2.0.4 Full: installed desktop and taskbar integration, Phone Mirror, phone battery and Bluetooth audio. Includes automatic signed trial updates and taskbar recovery. Still a Beta for testing, not a stable Store release. Install the setup once, then use Check for updates in BatteryX. Third-party source and notices are provided as a separate ZIP.'
     if ($Version -ceq '2.0.5') { $releaseNotes = 'Windows BatteryX Beta 2.0.5 Full: Dynamic Island, polished Liquid Glass and Start controls, Phone Link and audio improvements, a session-specific taskbar recovery helper, and graceful fallback for unavailable GPU capture APIs. Includes signed trial updates. Still a Beta for testing, not a stable Store release. Third-party source and notices are provided as a separate ZIP.' }
     if ($Version -ceq '2.0.6') { $releaseNotes = 'Windows BatteryX Beta 2.0.6 Full: Focus D Dynamic Island, smooth pointer-driven expansion, real CPU/RAM/GPU/network readings, five quick actions, bilingual draft-aware Settings, and compact neutral fresh-install defaults that preserve existing profiles. Includes the pinned Phone Mirror engine and signed trial updates. Beta for testing, not a stable Microsoft Store release. Third-party source and notices are provided as a separate ZIP.' }
+    if ($Version -ceq '2.0.7') { $releaseNotes = 'Windows BatteryX Beta 2.0.7: transparent Dynamic Island, adaptive text, Start menu scrolling and screen sharing fixes, and a choice of Wi-Fi or Bluetooth for file transfers. Wi-Fi uses the secure QR pairing workflow on the same network with an existing trusted HTTPS certificate. Bluetooth uses the native Windows file transfer wizard for paired compatible devices (Android/Windows); ordinary iPhone Bluetooth file transfer is not supported. Includes the pinned Phone Mirror engine and signed trial updates. Physical phone transfers still need testing; this is a Beta, not a stable Microsoft Store release. Third-party source and notices are provided as a separate ZIP.' }
 }
 & gh release create $tag @assets --repo $repo --target main --draft --latest=false --title "BatteryX Beta $Version" --notes $releaseNotes
 if($LASTEXITCODE){throw 'The draft was not confirmed; inspect it before retrying.'}
