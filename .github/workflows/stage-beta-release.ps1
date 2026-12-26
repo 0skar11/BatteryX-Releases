@@ -78,7 +78,7 @@ $assets = @($setup,$package,$manifestName,"$manifestName.sig",'THIRD-PARTY-NOTIC
     ForEach-Object { Join-Path $work $_ }
 $releaseNotes = "Windows trial preview. Screen mirroring is deferred; phone battery and Bluetooth audio remain. Install the setup once, then use BatteryX to check for signed trial updates."
 if ($Version -ceq '2.0.4' -or $Version -ceq '2.0.5' -or $Version -ceq '2.0.6' -or $Version -ceq '2.0.7') {
-    $expectedSource = if ($Version -ceq '2.0.4') {'02204f4893557df78a2c7f4e12faba8339c7ab72'} elseif ($Version -ceq '2.0.5') {'e452ea9436cd4702aaef63a0a9e9ec40f3750b20'} elseif ($Version -ceq '2.0.6') {'c1a5071c81f426e10401f2dc4fcc44260f574eb0'} else {'72d9bde84e660208426f4897e1133da6b15849c1'}
+    $expectedSource = if ($Version -ceq '2.0.4') {'02204f4893557df78a2c7f4e12faba8339c7ab72'} elseif ($Version -ceq '2.0.5') {'e452ea9436cd4702aaef63a0a9e9ec40f3750b20'} elseif ($Version -ceq '2.0.6') {'c1a5071c81f426e10401f2dc4fcc44260f574eb0'} else {'5a38545a8bf59d41296b1d8a7119d7d2adacd28a'}
     if ($SourceSha -cne $expectedSource) { throw 'Unexpected reviewed BatteryX Beta source.' }
     $source = Join-Path $work 'Third-party-source'
     $null = New-Item -ItemType Directory -Path $source
